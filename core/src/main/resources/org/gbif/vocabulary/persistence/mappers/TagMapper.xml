@@ -26,8 +26,9 @@
 
   <!-- QUERIES FROM HERE -->
   <sql id="FULL_TEXT">
-    JOIN to_tsquery('english_nostop', CASE WHEN regexp_replace(unaccent(trim(#{query})), '[^A-Za-z0-9@.\-\s]+', '', 'g') = '' THEN 'false'
-    ELSE regexp_replace(regexp_replace(unaccent(trim(#{query})), '[^A-Za-z0-9@.\-\s]+', '', 'g'), '\s+', ':* &amp; ', 'g') || ':*' END)
+    <!-- unsupported chars (e.g. underscores) become word separators, like in the indexed tsvector -->
+    JOIN to_tsquery('english_nostop', CASE WHEN trim(regexp_replace(unaccent(#{query}), '[^A-Za-z0-9@.\-\s]+', ' ', 'g')) = '' THEN 'false'
+    ELSE regexp_replace(trim(regexp_replace(unaccent(#{query}), '[^A-Za-z0-9@.\-\s]+', ' ', 'g')), '\s+', ':* &amp; ', 'g') || ':*' END)
     AS query ON query @@ t.fulltext_search
   </sql>
 

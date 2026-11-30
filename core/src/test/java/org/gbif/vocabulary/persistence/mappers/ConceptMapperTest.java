@@ -1105,6 +1105,26 @@ public class ConceptMapperTest extends BaseMapperTest<Concept> {
     assertEquals(concept1.getKey(), conceptDB.getKey());
   }
 
+  @Test
+  void listConceptsQueryWithUnderscoresTest() {
+    Concept concept = createNewEntity();
+    concept.setName("SSU_rRNA_12S_mitochondrial");
+    conceptMapper.create(concept);
+
+    conceptMapper.createLatestReleaseView(
+        DEFAULT_VOCABULARY.toLowerCase(), vocabularies[0].getKey());
+
+    assertList(ConceptSearchParams.builder().query("SSU_rRNA_12S_mitochondrial").build(), 1);
+    assertList(ConceptSearchParams.builder().query("SSU_rRNA_12S").build(), 1);
+    assertList(ConceptSearchParams.builder().query("ssu_rrna").build(), 1);
+    assertList(ConceptSearchParams.builder().query("SSU rRNA").build(), 1);
+    assertList(ConceptSearchParams.builder().query("_SSU_").build(), 1);
+    assertList(ConceptSearchParams.builder().query("SSU_rRNA_16S").build(), 0);
+    // only unsupported chars: no results and no tsquery syntax errors
+    assertList(ConceptSearchParams.builder().query("_").build(), 0);
+    assertList(ConceptSearchParams.builder().query("  ()_ ").build(), 0);
+  }
+
   private void assertList(ConceptSearchParams searchParams, int expectedResult) {
     assertEquals(expectedResult, conceptMapper.list(searchParams, DEFAULT_PAGE).size());
     assertEquals(expectedResult, conceptMapper.count(searchParams));

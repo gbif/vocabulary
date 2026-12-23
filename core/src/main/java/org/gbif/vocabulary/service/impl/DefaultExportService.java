@@ -14,6 +14,8 @@
 package org.gbif.vocabulary.service.impl;
 
 import static org.gbif.vocabulary.model.utils.PathUtils.VOCABULARY_EXPORT_PATH;
+import static org.gbif.vocabulary.model.utils.VersionUtils.compareVersions;
+import static org.gbif.vocabulary.model.utils.VersionUtils.isValidVersion;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.core.JsonFactory;
@@ -34,8 +36,6 @@ import java.time.ZonedDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import jakarta.validation.constraints.NotNull;
 import lombok.SneakyThrows;
@@ -58,6 +58,7 @@ import org.gbif.vocabulary.model.export.ExportParams;
 import org.gbif.vocabulary.model.export.VocabularyExportView;
 import org.gbif.vocabulary.model.search.ConceptSearchParams;
 import org.gbif.vocabulary.model.utils.PathUtils;
+import org.gbif.vocabulary.model.utils.VersionUtils;
 import org.gbif.vocabulary.persistence.mappers.VocabularyReleaseMapper;
 import org.gbif.vocabulary.service.ConceptService;
 import org.gbif.vocabulary.service.ExportService;
@@ -81,9 +82,6 @@ public class DefaultExportService implements ExportService {
           .addMixIn(Concept.class, ConceptMixin.class)
           .disable(SerializationFeature.FAIL_ON_EMPTY_BEANS)
           .configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false);
-
-  private static final Pattern VERSION_PATTERN =
-      Pattern.compile("([0-9]+\\.[0-9]+\\.[0-9]+)([-].*)*?");
 
   private final VocabularyService vocabularyService;
   private final ConceptService conceptService;
@@ -282,10 +280,7 @@ public class DefaultExportService implements ExportService {
         vocabularyReleaseMapper.list(vocabularyKey, null, new PagingRequest(0, 1));
     if (latestRelease != null && !latestRelease.isEmpty()) {
       VocabularyRelease latest = latestRelease.get(0);
-      long latestVersion = getVersionNumber(latest.getVersion());
-      long versionParam = getVersionNumber(version);
-
-      if (latestVersion >= versionParam) {
+      if (compareVersions(version, latest.getVersion()) <= 0) {
         throw new IllegalArgumentException(
             "Version has to be greater than the latest version for this vocabulary: "
                 + latest.getVersion());
@@ -295,19 +290,10 @@ public class DefaultExportService implements ExportService {
 
   @VisibleForTesting
   static void checkVersionFormat(String version) {
-    if (!VERSION_PATTERN.matcher(version).find()) {
+    if (!isValidVersion(version)) {
       throw new IllegalArgumentException(
-          "Version doesn't comply with pattern " + VERSION_PATTERN.toString());
+          "Version doesn't comply with pattern " + VersionUtils.VERSION_PATTERN.toString());
     }
-  }
-
-  @VisibleForTesting
-  static long getVersionNumber(String version) {
-    Matcher matcher = VERSION_PATTERN.matcher(version);
-    if (matcher.find()) {
-      return Long.parseLong(matcher.group(0).replace(".", ""));
-    }
-    return 0;
   }
 
   private VocabularyExportView getVocabularyExportView(String vocabularyName) {

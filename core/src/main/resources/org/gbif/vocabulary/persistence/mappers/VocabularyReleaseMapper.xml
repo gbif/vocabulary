@@ -50,7 +50,9 @@
         AND vr.version = #{version}
       </if>
     </where>
-    ORDER BY version DESC
+    <!-- a new release must have a greater version than the latest one (checked in the service), so
+         the most recent release is also the one with the highest version -->
+    ORDER BY vr.created DESC, vr.key DESC
     <if test="page != null">
       LIMIT #{page.limit} OFFSET #{page.offset}
     </if>

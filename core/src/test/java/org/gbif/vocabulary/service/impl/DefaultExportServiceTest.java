@@ -16,9 +16,7 @@ package org.gbif.vocabulary.service.impl;
 import org.junit.jupiter.api.Test;
 
 import static org.gbif.vocabulary.service.impl.DefaultExportService.checkVersionFormat;
-import static org.gbif.vocabulary.service.impl.DefaultExportService.getVersionNumber;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** Tests specific methods of {@link DefaultExportService}. */
@@ -33,12 +31,20 @@ public class DefaultExportServiceTest {
     assertThrows(IllegalArgumentException.class, () -> checkVersionFormat("1.0"));
     assertThrows(IllegalArgumentException.class, () -> checkVersionFormat("1.0."));
     assertThrows(IllegalArgumentException.class, () -> checkVersionFormat("a.b.c"));
-  }
-
-  @Test
-  public void getVersionNumberTest() {
-    assertEquals(1, getVersionNumber("0.0.1"));
-    assertEquals(101, getVersionNumber("1.0.1"));
-    assertEquals(111, getVersionNumber("1.1.1-SNAPSHOT"));
+    // the whole version has to match
+    assertDoesNotThrow(() -> checkVersionFormat("1.0.10"));
+    assertThrows(IllegalArgumentException.class, () -> checkVersionFormat("v2.0.0"));
+    assertThrows(IllegalArgumentException.class, () -> checkVersionFormat("1.2.3.4"));
+    assertThrows(IllegalArgumentException.class, () -> checkVersionFormat("1.0.0x"));
+    assertThrows(IllegalArgumentException.class, () -> checkVersionFormat(" 1.0.0"));
+    // parts are limited to 9 digits
+    assertDoesNotThrow(() -> checkVersionFormat("1.0.999999999"));
+    assertThrows(IllegalArgumentException.class, () -> checkVersionFormat("1.0.3000000000"));
+    assertThrows(IllegalArgumentException.class, () -> checkVersionFormat(null));
+    // no leading zeros and no empty suffix
+    assertDoesNotThrow(() -> checkVersionFormat("0.10.0"));
+    assertThrows(IllegalArgumentException.class, () -> checkVersionFormat("01.0.0"));
+    assertThrows(IllegalArgumentException.class, () -> checkVersionFormat("1.00.0"));
+    assertThrows(IllegalArgumentException.class, () -> checkVersionFormat("1.0.0-"));
   }
 }

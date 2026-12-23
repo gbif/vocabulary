@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.function.Function;
 import org.gbif.api.model.common.paging.PagingRequest;
 import org.gbif.vocabulary.PostgresDBExtension;
 import org.gbif.vocabulary.TestUtils;
@@ -163,6 +164,94 @@ public class ExportServiceIT {
     assertEquals(exportParams.getVersion(), release.getVersion());
     assertEquals(exportParams.getUser(), release.getCreatedBy());
     assertEquals(vocabulary.getKey(), release.getVocabularyKey());
+  }
+
+  @WithMockUser(authorities = UserRoles.VOCABULARY_ADMIN)
+  @Test
+  public void releaseVersionOrderingTest() {
+    // create vocabulary
+    Vocabulary vocabulary = new Vocabulary();
+    vocabulary.setName(TestUtils.getRandomName());
+    vocabulary.setCreatedBy("test");
+    vocabulary.setModifiedBy("test");
+    vocabularyMapper.create(vocabulary);
+
+    for (String version : List.of("1.0.8", "1.0.9", "1.0.10", "1.1.0", "1.10.0")) {
+      exportService.releaseVocabulary(
+          ExportParams.builder()
+              .vocabularyName(vocabulary.getName())
+              .version(version)
+              .user("user")
+              .comment("comment")
+              .build());
+    }
+
+    // releases are listed in numeric version order
+    List<String> versions =
+        exportService.listReleases(vocabulary.getName(), null, null).getResults().stream()
+            .map(VocabularyRelease::getVersion)
+            .toList();
+    assertEquals(List.of("1.10.0", "1.1.0", "1.0.10", "1.0.9", "1.0.8"), versions);
+
+    // latest is the highest version
+    assertEquals(
+        "1.10.0",
+        exportService.listReleases(vocabulary.getName(), "latest", null).getResults().get(0)
+            .getVersion());
+
+    // a new release has to be greater than the highest version, not the last one as text
+    for (String version : List.of("1.9.0", "1.10.0", "1.2.0")) {
+      assertThrows(
+          IllegalArgumentException.class,
+          () ->
+              exportService.releaseVocabulary(
+                  ExportParams.builder()
+                      .vocabularyName(vocabulary.getName())
+                      .version(version)
+                      .user("user")
+                      .comment("comment")
+                      .build()));
+    }
+  }
+
+  @WithMockUser(authorities = UserRoles.VOCABULARY_ADMIN)
+  @Test
+  public void releasePreReleaseOrderingTest() {
+    // create vocabulary
+    Vocabulary vocabulary = new Vocabulary();
+    vocabulary.setName(TestUtils.getRandomName());
+    vocabulary.setCreatedBy("test");
+    vocabulary.setModifiedBy("test");
+    vocabularyMapper.create(vocabulary);
+
+    Function<String, ExportParams> params =
+        version ->
+            ExportParams.builder()
+                .vocabularyName(vocabulary.getName())
+                .version(version)
+                .user("user")
+                .comment("comment")
+                .build();
+
+    // a release can follow its pre-release
+    exportService.releaseVocabulary(params.apply("1.1.1-SNAPSHOT"));
+    exportService.releaseVocabulary(params.apply("1.1.1"));
+
+    // but not the other way round
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> exportService.releaseVocabulary(params.apply("1.1.1-SNAPSHOT")));
+
+    // the release is the latest one and goes before its pre-release
+    List<String> versions =
+        exportService.listReleases(vocabulary.getName(), null, null).getResults().stream()
+            .map(VocabularyRelease::getVersion)
+            .toList();
+    assertEquals(List.of("1.1.1", "1.1.1-SNAPSHOT"), versions);
+    assertEquals(
+        "1.1.1",
+        exportService.listReleases(vocabulary.getName(), "latest", null).getResults().get(0)
+            .getVersion());
   }
 
   @Test

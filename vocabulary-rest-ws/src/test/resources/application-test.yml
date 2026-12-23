@@ -26,12 +26,6 @@ security:
   actuatorUser: admin
   actuatorSecret: test
 
-export:
-  releaseEnabled: true
-  deployUser: test
-  deployPassword: test
-  deployRepository: test
-
 messaging:
   enabled: false
 

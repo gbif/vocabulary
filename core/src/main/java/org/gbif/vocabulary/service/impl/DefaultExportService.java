@@ -232,6 +232,15 @@ public class DefaultExportService implements ExportService {
     Vocabulary vocabulary = vocabularyService.getByName(vocabularyName);
     Preconditions.checkArgument(vocabulary != null, "Vocabulary not found: " + vocabularyName);
 
+    if ("latest".equalsIgnoreCase(version)) {
+      List<VocabularyRelease> latest =
+          vocabularyReleaseMapper.list(vocabulary.getKey(), null, new PagingRequest(0, 1));
+      if (latest.isEmpty()) {
+        return null;
+      }
+      version = latest.get(0).getVersion();
+    }
+
     VocabularyRelease release =
         vocabularyReleaseMapper.getVocabularyReleaseWithExportFile(vocabulary.getKey(), version);
     return release == null ? null : release.getExportFile();

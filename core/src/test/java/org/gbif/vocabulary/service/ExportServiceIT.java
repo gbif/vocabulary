@@ -13,11 +13,14 @@
  */
 package org.gbif.vocabulary.service;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.gbif.api.model.common.paging.PagingRequest;
 import org.gbif.vocabulary.PostgresDBExtension;
@@ -160,6 +163,50 @@ public class ExportServiceIT {
     assertEquals(exportParams.getVersion(), release.getVersion());
     assertEquals(exportParams.getUser(), release.getCreatedBy());
     assertEquals(vocabulary.getKey(), release.getVocabularyKey());
+  }
+
+  @Test
+  public void getExportFileLatestTest() {
+    // create vocabulary
+    Vocabulary vocabulary = new Vocabulary();
+    vocabulary.setName(TestUtils.getRandomName());
+    vocabulary.setCreatedBy("test");
+    vocabulary.setModifiedBy("test");
+    vocabularyMapper.create(vocabulary);
+
+    // no releases yet
+    assertNull(exportService.getExportFile(vocabulary.getName(), "latest"));
+
+    // create releases
+    byte[] export1 = "export 1.0".getBytes(StandardCharsets.UTF_8);
+    VocabularyRelease vr1 = new VocabularyRelease();
+    vr1.setVocabularyKey(vocabulary.getKey());
+    vr1.setVersion("1.0");
+    vr1.setCreatedBy("test");
+    vr1.setExportUrl("dummy url");
+    vr1.setComment("comment");
+    vr1.setExportFile(export1);
+    vocabularyReleaseMapper.create(vr1);
+
+    byte[] export2 = "export 2.0".getBytes(StandardCharsets.UTF_8);
+    VocabularyRelease vr2 = new VocabularyRelease();
+    vr2.setVocabularyKey(vocabulary.getKey());
+    vr2.setVersion("2.0");
+    vr2.setCreatedBy("test");
+    vr2.setExportUrl("dummy url");
+    vr2.setComment("comment");
+    vr2.setExportFile(export2);
+    vocabularyReleaseMapper.create(vr2);
+
+    // latest version, case insensitive
+    assertArrayEquals(export2, exportService.getExportFile(vocabulary.getName(), "latest"));
+    assertArrayEquals(export2, exportService.getExportFile(vocabulary.getName(), "LATEST"));
+
+    // specific version
+    assertArrayEquals(export1, exportService.getExportFile(vocabulary.getName(), "1.0"));
+
+    // unknown version
+    assertNull(exportService.getExportFile(vocabulary.getName(), "3.0"));
   }
 
   static class ContexInitializer
